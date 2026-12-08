@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from sqlalchemy import delete, select, text
+from sqlalchemy import Float, Select, String, bindparam, cast, delete, select
 from sqlalchemy.orm import Session
 
 from app.db.models import PolicyChunk
@@ -57,19 +57,26 @@ def _to_hit(row: PolicyChunk, score: float) -> PolicyHit:
     )
 
 
+def pgvector_search_stmt(query_vec: list[float], k: int, lang: str | None) -> Select:
+    """Top-k chunks by pgvector cosine distance (`<=>`). Postgres only."""
+    from pgvector.sqlalchemy import Vector
+
+    literal = "[" + ",".join(f"{x:.7f}" for x in query_vec) + "]"
+    qvec = cast(bindparam("qvec", literal, type_=String), Vector(len(query_vec)))
+    distance = PolicyChunk.embedding.op("<=>", return_type=Float)(qvec).label("distance")
+    stmt = select(PolicyChunk, distance)
+    if lang:
+        stmt = stmt.where(PolicyChunk.lang == lang)
+    return stmt.order_by(distance).limit(k)
+
+
 def search(
     session: Session, embedder: Embedder, query: str, k: int = 4, lang: str | None = None
 ) -> list[PolicyHit]:
     query_vec = embedder.embed([query])[0]
 
     if session.get_bind().dialect.name == "postgresql":
-        literal = "[" + ",".join(f"{x:.7f}" for x in query_vec) + "]"
-        distance = text("policy_chunks.embedding <=> CAST(:qvec AS vector)")
-        stmt = select(PolicyChunk, distance.label("distance"))
-        if lang:
-            stmt = stmt.where(PolicyChunk.lang == lang)
-        stmt = stmt.order_by(distance).limit(k)
-        rows = session.execute(stmt, {"qvec": literal}).all()
+        rows = session.execute(pgvector_search_stmt(query_vec, k, lang)).all()
         return [_to_hit(row, 1.0 - dist) for row, dist in rows]
 
     stmt = select(PolicyChunk)

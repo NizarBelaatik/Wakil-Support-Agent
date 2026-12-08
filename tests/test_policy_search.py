@@ -65,3 +65,17 @@ def test_search_policy_french(session, embedder):
     )
     assert out.hits[0].section_id == "3.2"
     assert len(out.hits) == 2
+
+
+def test_pgvector_query_compiles_for_postgres():
+    """Catches Postgres-only query bugs offline; the real run is in tests/integration."""
+    from sqlalchemy.dialects import postgresql
+
+    from app.rag.store import pgvector_search_stmt
+
+    stmt = pgvector_search_stmt([0.5, -0.25, 0.0], k=3, lang="en")
+    sql = str(stmt.compile(dialect=postgresql.psycopg.dialect()))
+    assert "policy_chunks.embedding <=> CAST(" in sql
+    assert "AS VECTOR(3))" in sql
+    assert "ORDER BY distance" in sql
+    assert "policy_chunks.lang =" in sql
