@@ -1,4 +1,4 @@
-# Local stack. Week 1: db + api. Langfuse (week 2) and the dashboard (week 4) get added here.
+# Local stack: db + api. The dashboard joins in phase 4.
 services:
   db:
     image: pgvector/pgvector:pg16

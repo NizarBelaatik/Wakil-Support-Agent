@@ -1,1 +1,1 @@
-"""Guardrails: hard business rules, PII masking, and (week 3) injection filtering."""
+"""Guardrails: hard business rules, PII masking, and (phase 3) injection filtering."""

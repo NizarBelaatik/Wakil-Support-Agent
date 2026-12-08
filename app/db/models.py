@@ -1,7 +1,6 @@
 """Database tables.
 
-Week 1: orders, refunds, tickets, escalations, policy_chunks.
-Week 2 adds: runs, tool_calls. Week 4 adds: feedback.
+Tables: orders, refunds, tickets, escalations, policy_chunks. Phase 2 adds `runs`.
 Money is stored as NUMERIC(10, 2) in MAD; never as float.
 """
 

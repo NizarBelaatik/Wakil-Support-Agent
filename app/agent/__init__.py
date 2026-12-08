@@ -1,4 +1,4 @@
-"""LangGraph agent: classify -> act (tools) -> draft. Built in week 2.
+"""The agent: classify -> tools -> reply -> decision. Built in phase 2.
 
 Planned modules:
 - state.py   AgentState (ticket, intent, language, tool results, decision, draft)

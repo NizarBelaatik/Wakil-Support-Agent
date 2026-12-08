@@ -1,6 +1,6 @@
 # Labeled evaluation set
 
-Arrives in week 3. Format: one JSON object per line in `tickets.jsonl`:
+Arrives in phase 3. Format: one JSON object per line in `tickets.jsonl`:
 
 ```json
 {"id": "t001", "subject": "...", "body": "...", "customer_email": "...", "order_id": "ORD-10042",

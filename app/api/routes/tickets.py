@@ -1,6 +1,6 @@
 """Ticket endpoints (requirement F1).
 
-Week 1: store and read tickets. Week 2: POST /tickets runs the agent and returns
+Phase 1: store and read tickets. Phase 2: POST /tickets runs the agent and returns
 its decision (auto_resolved / escalated / needs_info) and the draft reply (F2).
 """
 
@@ -23,7 +23,7 @@ def create_ticket(payload: TicketCreate, session: Session = Depends(get_session)
     session.add(ticket)
     session.commit()
     session.refresh(ticket)
-    # TODO(week 2): run the agent graph here and fill decision + draft_reply.
+    # TODO(phase 2): run the agent here and fill decision + draft_reply.
     return ticket
 
 

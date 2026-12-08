@@ -1,6 +1,6 @@
 # Evaluation
 
-Built in week 3. `run_eval.py` runs the agent on the labeled set in `data/eval/` and writes `reports/latest.md`.
+Built in phase 3. `run_eval.py` runs the agent on the labeled set in `data/eval/` and writes `reports/latest.md`.
 
 | Metric | How | Target |
 |---|---|---|

@@ -30,10 +30,7 @@ def get_session() -> Iterator[Session]:
 
 
 def init_db(engine: Engine) -> None:
-    """Create the pgvector extension (Postgres only) and all tables.
-
-    TODO(week 1, task 1.9): replace create_all with Alembic migrations.
-    """
+    """Create the pgvector extension (Postgres only) and all tables."""
     import app.db.models  # noqa: F401  (registers the tables on Base.metadata)
 
     if engine.dialect.name == "postgresql":

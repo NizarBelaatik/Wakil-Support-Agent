@@ -1,6 +1,6 @@
 """Pydantic input and output schemas for the agent's tools.
 
-These models double as the JSON schemas given to the LLM for tool calling (week 2),
+These models double as the JSON schemas given to the LLM for tool calling (phase 2),
 so field descriptions are written for the model to read.
 """
 

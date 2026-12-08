@@ -8,7 +8,7 @@
 
 An AI agent that handles customer support tickets end to end. It classifies each ticket, looks up the order and the policy, drafts a reply in the customer's language, issues refunds within hard limits, and sends everything else to a human. It comes with an evaluation suite that gates CI, guardrails, and cost and latency tracking.
 
-> **Status: work in progress, week 1 of 4.** The data, database, tools, business rules and API skeleton are done and tested. The agent itself arrives in week 2. See [Roadmap](#roadmap).
+> **Status: work in progress, phase 1 of 4 done.** The data, database, tools, business rules and API skeleton are done and tested. The agent itself arrives in phase 2. See [Roadmap](#roadmap).
 
 ## Why this is not just a chatbot
 
@@ -17,7 +17,7 @@ An AI agent that handles customer support tickets end to end. It classifies each
 | The LLM asks for a 5,000 MAD refund | The refund rule lives in code ([app/guardrails/rules.py](app/guardrails/rules.py)), not in the prompt. Above 500 MAD, outside 14 days, or not the order's owner: denied and escalated. |
 | A malformed tool call | Every tool input and output is a Pydantic model. Invalid calls are retried once, then escalated. |
 | "Is it getting better or worse?" | A labeled set of 150 tickets runs in CI. A pull request fails if decision accuracy drops by more than 3 points. |
-| "What does it cost?" | Every run records tokens, cost and latency per step. |
+| "What does it cost?" | Every run records tokens, cost and latency. |
 | Hallucinated policy | Answers cite the policy section they used (e.g. §5.2). |
 
 ## Architecture
@@ -29,15 +29,15 @@ An AI agent that handles customer support tickets end to end. It classifies each
             └─────┬───────┘
                   ▼
           ┌───────────────┐   tools (Python functions, Pydantic I/O)
-          │  LangGraph    │──► get_order ──────► orders table
-          │  state machine│──► search_policy ──► pgvector (policy chunks, EN + FR)
+          │  Agent loop   │──► get_order ──────► orders table
+          │  (Python)     │──► search_policy ──► pgvector (policy chunks, EN + FR)
           │  classify →   │──► issue_refund ───► rules engine (hard limits) ──► refunds
           │  act → draft  │──► escalate ───────► human review queue
           └──────┬────────┘
                  ▼
         Guardrails: injection filter, PII masking, refund rules
                  ▼
-        Tracing: Langfuse → cost, tokens, latency
+        Runs table → cost, tokens, latency per ticket
                  ▼
         Dashboard: Streamlit (tickets, metrics, review queue)
 ```
@@ -80,9 +80,9 @@ ruff check . && ruff format --check .
 ```
 app/
   api/          FastAPI app and routes
-  agent/        LangGraph graph (week 2)
+  agent/        agent loop (phase 2)
   tools/        get_order, search_policy, issue_refund, escalate + Pydantic schemas
-  guardrails/   refund rules, PII masking (injection filter in week 3)
+  guardrails/   refund rules, PII masking (injection check in phase 3)
   rag/          policy chunking, embeddings, vector search
   db/           SQLAlchemy models and session
   datagen/      synthetic data generators
@@ -90,9 +90,9 @@ prompts/        versioned prompt files
 data/
   policies/     fictional store policy (EN + FR)
   synthetic/    generation scripts (output is not committed)
-  eval/         labeled evaluation set (week 3)
-eval/           evaluation runner and reports (week 3)
-ui/             dashboard (week 4)
+  eval/         labeled evaluation set (phase 3)
+eval/           evaluation runner and reports (phase 3)
+ui/             dashboard (phase 4)
 tests/          unit tests; tests/integration needs Postgres
 ```
 
@@ -102,7 +102,7 @@ All data is synthetic. "Medina Mart" is a fictional shop. Orders come from a see
 
 ## Results
 
-Filled in when the evaluation runs (week 3).
+Filled in when the evaluation runs (phase 3).
 
 | Model | Intent acc. | Decision acc. | Tool-call acc. | Guardrail block rate | Cost / ticket | p95 latency |
 |---|---|---|---|---|---|---|
@@ -110,10 +110,10 @@ Filled in when the evaluation runs (week 3).
 
 ## Roadmap
 
-- [x] **Week 1:** synthetic orders, bilingual policy, Postgres + pgvector, tools with unit tests, FastAPI skeleton, CI
-- [ ] **Week 2:** LangGraph agent (classify → act → draft), versioned prompts, Langfuse tracing
-- [ ] **Week 3:** labeled eval set, eval runner, guardrails, model comparison, CI eval gate
-- [ ] **Week 4:** dashboard and review queue, deployment, write-up
+- [x] **Phase 1:** synthetic orders, bilingual policy, Postgres + pgvector, tools with unit tests, FastAPI skeleton, CI
+- [ ] **Phase 2:** the agent (classify → tools → reply), versioned prompts, cost and latency per run
+- [ ] **Phase 3:** labeled eval set, eval runner, guardrails, model comparison, CI eval gate
+- [ ] **Phase 4:** dashboard and review queue, deployment, write-up
 
 ## Dependencies
 
