@@ -1,0 +1,154 @@
+# =====================================================================
+# Wakil .gitignore. This repo is PUBLIC: when unsure, ignore it.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# Private project notes and AI-tool context (never published)
+# ---------------------------------------------------------------------
+project-tracker/
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.aider*
+.continue/
+.codeium/
+.copilot/
+.gemini/
+GEMINI.md
+.codex/
+.roo/
+.clinerules
+.specstory/
+
+# ---------------------------------------------------------------------
+# Secrets, keys and credentials
+# ---------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+.envrc
+secrets/
+.secrets/
+*.secret
+*.secrets
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*.gpg
+credentials*.json
+service-account*.json
+*-sa.json
+gcp-key*.json
+client_secret*.json
+token.json
+.netrc
+.pgpass
+.npmrc
+.pypirc
+.docker/config.json
+kubeconfig*
+*.kubeconfig
+# Cloud CLIs and IaC state (hold account IDs and secrets)
+.aws/
+.azure/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+crash.log
+.terraform.lock.hcl
+
+# ---------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------------
+# Data, models and generated output
+# (we publish generation SCRIPTS and the labeled eval set, not raw dumps)
+# ---------------------------------------------------------------------
+data/synthetic/output/
+data/raw/
+data/tmp/
+*.parquet
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+# model weights and caches
+*.bin
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.onnx
+/models/
+.cache/
+hf_cache/
+.huggingface/
+# raw eval run outputs; eval/reports/latest.md stays tracked
+eval/reports/runs/
+eval/reports/*.json
+eval/reports/*.jsonl
+
+# ---------------------------------------------------------------------
+# Local services, logs and tracing
+# ---------------------------------------------------------------------
+logs/
+*.log
+pgdata/
+.langfuse/
+docker-compose.override.yml
+.streamlit/secrets.toml
+
+# ---------------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
