@@ -1,6 +1,6 @@
 """Database tables.
 
-Tables: orders, refunds, tickets, escalations, policy_chunks. Phase 2 adds `runs`.
+Tables: orders, refunds, tickets, escalations, policy_chunks, runs.
 Money is stored as NUMERIC(10, 2) in MAD; never as float.
 """
 
@@ -125,3 +125,24 @@ class PolicyChunk(Base):
     section_title: Mapped[str] = mapped_column(String(200))
     text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(EmbeddingType(get_settings().embedding_dim))
+
+
+class Run(Base):
+    """One agent run on one ticket: what it did, what it cost, how long it took."""
+
+    __tablename__ = "runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    model: Mapped[str] = mapped_column(String(80))
+    prompt_version: Mapped[str] = mapped_column(String(40))
+    decision: Mapped[str] = mapped_column(String(20))
+    intent: Mapped[str | None] = mapped_column(String(40))
+    tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), default=Decimal("0"))
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

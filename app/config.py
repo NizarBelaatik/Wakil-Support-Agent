@@ -23,11 +23,15 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://wakil:wakil@localhost:5432/wakil"
 
-    llm_provider: Literal["openai", "anthropic", "ollama"] = "openai"
-    llm_model: str = "gpt-4o-mini"
+    # All three serve the same OpenAI-style chat API (app/agent/llm.py).
+    llm_provider: Literal["ollama", "openai", "anthropic"] = "ollama"
+    llm_model: str = "qwen2.5:7b"
     openai_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
     ollama_base_url: str = "http://localhost:11434"
+    # USD per million tokens, for cost per run. 0 for local models; set them for paid ones.
+    llm_price_in: Decimal = Decimal("0")
+    llm_price_out: Decimal = Decimal("0")
 
     embedding_provider: Literal["hash", "sentence-transformers"] = "hash"
     embedding_model: str = "BAAI/bge-m3"

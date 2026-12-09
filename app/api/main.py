@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 
 from app import __version__
 from app.api.routes import health, tickets
@@ -14,6 +15,11 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(tickets.router)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse("/docs")
+
     return app
 
 

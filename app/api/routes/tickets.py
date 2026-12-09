@@ -1,29 +1,51 @@
 """Ticket endpoints (requirement F1).
 
-Phase 1: store and read tickets. Phase 2: POST /tickets runs the agent and returns
-its decision (auto_resolved / escalated / needs_info) and the draft reply (F2).
+POST /tickets stores the ticket, runs the agent, and returns its decision in `status`
+(auto_resolved / escalated / needs_info) with the draft reply (F2).
 """
 
 from __future__ import annotations
+
+from functools import lru_cache
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agent.llm import LLM
+from app.agent.run import run_agent
 from app.api.schemas import TicketCreate, TicketRead
+from app.config import get_settings
 from app.db.models import Ticket
 from app.db.session import get_session
+from app.rag.embeddings import Embedder, get_embedder
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
 
+@lru_cache
+def get_agent_llm() -> Any:
+    return LLM()
+
+
+@lru_cache
+def get_agent_embedder() -> Embedder:
+    return get_embedder(get_settings())
+
+
 @router.post("", response_model=TicketRead, status_code=status.HTTP_201_CREATED)
-def create_ticket(payload: TicketCreate, session: Session = Depends(get_session)) -> Ticket:
+def create_ticket(
+    payload: TicketCreate,
+    session: Session = Depends(get_session),
+    llm: Any = Depends(get_agent_llm),
+    embedder: Embedder = Depends(get_agent_embedder),
+) -> Ticket:
     ticket = Ticket(**payload.model_dump())
     session.add(ticket)
     session.commit()
+    run_agent(session, ticket, llm, embedder)
     session.refresh(ticket)
-    # TODO(phase 2): run the agent here and fill decision + draft_reply.
     return ticket
 
 

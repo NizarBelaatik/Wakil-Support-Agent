@@ -8,7 +8,7 @@
 
 An AI agent that handles customer support tickets end to end. It classifies each ticket, looks up the order and the policy, drafts a reply in the customer's language, issues refunds within hard limits, and sends everything else to a human. It comes with an evaluation suite that gates CI, guardrails, and cost and latency tracking.
 
-> **Status: work in progress, phase 1 of 4 done.** The data, database, tools, business rules and API skeleton are done and tested. The agent itself arrives in phase 2. See [Roadmap](#roadmap).
+> **Status: work in progress, phase 2 of 4.** The data, database, tools, business rules, API and the agent loop are built and tested offline. Next: real runs with Llama, then the evaluation set. See [Roadmap](#roadmap).
 
 ## Why this is not just a chatbot
 
@@ -44,7 +44,7 @@ An AI agent that handles customer support tickets end to end. It classifies each
 
 ## Quick start
 
-Requirements: Python 3.10+, Docker (for Postgres).
+Requirements: Python 3.10+, and [Ollama](https://ollama.com) for a free local LLM. Docker is optional: without it, use SQLite (`DATABASE_URL=sqlite:///./wakil_dev.db` in `.env`).
 
 ```bash
 git clone https://github.com/NizarBelaatik/Wakil-Support-Agent.git
@@ -54,13 +54,16 @@ python -m venv .venv
 source .venv/bin/activate                 # PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.lock && pip install --no-deps -e .
 
-docker compose up -d db                   # Postgres 16 + pgvector
+ollama pull qwen2.5:7b                    # the default local model (LLM_PROVIDER=ollama)
+docker compose up -d db                   # Postgres 16 + pgvector (skip if using SQLite)
 python data/synthetic/generate_orders.py  # 500 fictional orders
 python scripts/seed_db.py                 # tables + orders + policy index
 uvicorn app.api.main:app --reload         # http://localhost:8000/docs
 ```
 
 Or run the whole stack in Docker: `docker compose up --build`.
+
+To use OpenAI or Anthropic instead of the local model, set `LLM_PROVIDER`, `LLM_MODEL` and the matching API key in `.env`. All three use the same OpenAI-style chat API, so the code is the same.
 
 ```bash
 curl -X POST localhost:8000/tickets -H "content-type: application/json" \

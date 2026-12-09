@@ -10,7 +10,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ORDER_ID_PATTERN = r"^ORD-\d{5}$"
 
@@ -54,6 +54,7 @@ class OrderInfo(ToolModel):
 class GetOrderOutput(ToolModel):
     found: bool
     order: OrderInfo | None = None
+    note: str | None = None
 
 
 # --- search_policy ---------------------------------------------------------------
@@ -86,7 +87,7 @@ class SearchPolicyOutput(ToolModel):
 class IssueRefundInput(ToolModel):
     order_id: str = Field(pattern=ORDER_ID_PATTERN)
     amount_mad: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
-    reason: str = Field(min_length=3, max_length=500)
+    reason: str = Field(default="customer request", min_length=3, max_length=500)
     customer_email: str = Field(description="Email from the ticket; must own the order")
     ticket_id: int | None = None
 
@@ -119,6 +120,12 @@ class EscalateInput(ToolModel):
     ticket_id: int
     reason: str = Field(min_length=3, max_length=1000)
     category: EscalationCategory = "other"
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def unknown_category_is_other(cls, value: object) -> object:
+        """A wrong category label should not block an escalation."""
+        return value if value in EscalationCategory.__args__ else "other"
 
 
 class EscalateOutput(ToolModel):

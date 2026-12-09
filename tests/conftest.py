@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.api.main import create_app  # noqa: E402
+from app.api.routes.tickets import get_agent_llm  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db.models import Order, OrderStatus, Ticket  # noqa: E402
 from app.db.session import get_session, init_db  # noqa: E402
@@ -26,6 +28,42 @@ from app.rag.embeddings import HashEmbedder  # noqa: E402
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
 OWNER_EMAIL = "salma.idrissi@example.com"
+FINISH = {
+    "intent": "order_status",
+    "language": "en",
+    "decision": "auto_resolved",
+    "reply": "Your order was delivered.",
+}
+
+
+class FakeLLM:
+    """Stands in for app.agent.llm.LLM. Each step is a list of (tool, args) calls,
+    a plain string (a text-only answer), or an exception to raise."""
+
+    def __init__(self, steps: list) -> None:
+        self.steps = list(steps)
+        self.requests: list[list[dict]] = []
+
+    def chat(self, messages: list[dict], tools: list[dict]) -> dict:
+        self.requests.append(list(messages))
+        step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        message = {"role": "assistant", "content": step if isinstance(step, str) else None}
+        if not isinstance(step, str):
+            message["tool_calls"] = [
+                {
+                    "id": f"call_{i}",
+                    "type": "function",
+                    "function": {
+                        "name": name,
+                        "arguments": args if isinstance(args, str) else json.dumps(args),
+                    },
+                }
+                for i, (name, args) in enumerate(step)
+            ]
+        usage = {"prompt_tokens": 100, "completion_tokens": 20}
+        return {"choices": [{"message": message}], "usage": usage}
 
 
 @pytest.fixture
@@ -106,5 +144,6 @@ def client(engine) -> Iterator[TestClient]:
             yield s
 
     app.dependency_overrides[get_session] = override
+    app.dependency_overrides[get_agent_llm] = lambda: FakeLLM([[("finish", FINISH)]])
     with TestClient(app) as c:
         yield c

@@ -16,7 +16,8 @@ def test_create_and_get_ticket(client):
     created = client.post("/tickets", json=payload)
     assert created.status_code == 201
     body = created.json()
-    assert body["status"] == "received"
+    assert body["status"] == "auto_resolved"  # decision from the (fake) agent
+    assert body["draft_reply"] == "Your order was delivered."
     assert body["order_id"] == "ORD-10001"
 
     fetched = client.get(f"/tickets/{body['id']}")
@@ -34,6 +35,12 @@ def test_create_ticket_validation(client):
     assert client.post("/tickets", json=bad_order).status_code == 422
     extra = {"subject": "x", "body": "y", "customer_email": "a@example.com", "admin": True}
     assert client.post("/tickets", json=extra).status_code == 422
+
+
+def test_root_redirects_to_docs(client):
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
 
 
 def test_unknown_ticket_404(client):

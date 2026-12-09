@@ -30,7 +30,9 @@ def test_get_order_email_is_case_insensitive(session, order, now):
 
 def test_get_order_other_customer(session, order, now):
     payload = GetOrderInput(order_id="ORD-10001", customer_email="someone@example.org")
-    assert get_order(session, payload, now).order.customer_matches is False
+    out = get_order(session, payload, now)
+    assert out.found and out.order is None  # no details for a non-owner
+    assert "another customer" in out.note
 
 
 def test_get_order_not_found(session, now):

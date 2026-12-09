@@ -29,10 +29,10 @@ pgvector==0.4.2
 platformdirs==4.12.4
 pluggy==1.7.0
 pre_commit==4.6.2
-psycopg==3.3.10
 psycopg-binary==3.3.10
-pydantic==2.14.4
+psycopg==3.3.10
 pydantic-settings==2.15.0
+pydantic==2.14.4
 pydantic_core==2.50.5
 Pygments==2.21.0
 pytest==8.4.2
