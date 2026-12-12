@@ -28,6 +28,8 @@ jobs:
           ruff format --check .
       - name: Unit tests
         run: pytest
+      - name: Eval gate
+        run: python eval/run_eval.py --ci-gate
 
   postgres-integration:
     runs-on: ubuntu-latest

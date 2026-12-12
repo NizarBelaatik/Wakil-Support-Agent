@@ -8,7 +8,7 @@
 
 An AI agent that handles customer support tickets end to end. It classifies each ticket, looks up the order and the policy, drafts a reply in the customer's language, issues refunds within hard limits, and sends everything else to a human. It comes with an evaluation suite that gates CI, guardrails, and cost and latency tracking.
 
-> **Status: work in progress, phase 2 of 4.** The data, database, tools, business rules, API and the agent loop are built and tested offline. Next: real runs with Llama, then the evaluation set. See [Roadmap](#roadmap).
+> **Status: work in progress, phase 3 of 4.** The data, database, tools, business rules, API, agent loop, guardrails (input injection filter, output PII redaction, masked logs), 150-ticket eval set, and offline CI eval gate are built and tested. Next: run the full eval suite against local/hosted models and fill in the results table. See [Roadmap](#roadmap).
 
 ## Why this is not just a chatbot
 
@@ -85,7 +85,7 @@ app/
   api/          FastAPI app and routes
   agent/        agent loop (phase 2)
   tools/        get_order, search_policy, issue_refund, escalate + Pydantic schemas
-  guardrails/   refund rules, PII masking (injection check in phase 3)
+  guardrails/   refund rules, PII masking/redaction, prompt-injection check
   rag/          policy chunking, embeddings, vector search
   db/           SQLAlchemy models and session
   datagen/      synthetic data generators
@@ -114,8 +114,8 @@ Filled in when the evaluation runs (phase 3).
 ## Roadmap
 
 - [x] **Phase 1:** synthetic orders, bilingual policy, Postgres + pgvector, tools with unit tests, FastAPI skeleton, CI
-- [ ] **Phase 2:** the agent (classify → tools → reply), versioned prompts, cost and latency per run
-- [ ] **Phase 3:** labeled eval set, eval runner, guardrails, model comparison, CI eval gate
+- [x] **Phase 2:** the agent (classify → tools → reply), versioned prompts, cost and latency per run
+- [ ] **Phase 3:** labeled eval set, eval runner, guardrails, model comparison, CI eval gate *(guardrails, 150-ticket set, runner & CI gate built; live model comparison pending)*
 - [ ] **Phase 4:** dashboard and review queue, deployment, write-up
 
 ## Dependencies

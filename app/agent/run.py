@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import re
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,14 +22,30 @@ from sqlalchemy.orm import Session
 from app.agent.llm import cost_usd
 from app.config import Settings, get_settings
 from app.db.models import Run, Ticket, TicketStatus
+from app.guardrails.injection import detect_injection
+from app.guardrails.pii import mask_email, mask_emails_in_text, redact_output_pii
 from app.guardrails.rules import RefundPolicy
 from app.rag.embeddings import Embedder
 from app.tools import escalate, get_order, issue_refund, search_policy
 from app.tools.schemas import EscalateInput, GetOrderInput, IssueRefundInput, SearchPolicyInput
 
+logger = logging.getLogger(__name__)
+
 PROMPT_VERSION = "agent.v2"
 MAX_STEPS = 8
 MAX_BAD_CALLS = 2  # invalid tool calls or text-only answers before a human takes over
+
+_BLOCKED_REPLY = {
+    "en": (
+        "Your request has been routed to a support specialist for manual review. "
+        "A colleague will follow up shortly."
+    ),
+    "fr": (
+        "Votre demande a été transmise à un spécialiste du support pour vérification manuelle. "
+        "Un collègue vous répondra prochainement."
+    ),
+    "ar": ("تمت إحالة طلبك إلى أحد مختصي الدعم للمراجعة اليدوية. سيتواصل معك أحد زملائنا قريباً."),
+}
 
 
 class Finish(BaseModel):
@@ -150,15 +168,7 @@ def run_agent(
     now = now or datetime.now(timezone.utc)
     policy = RefundPolicy(settings.refund_limit_mad, settings.refund_window_days)
     language = detect_language(f"{ticket.subject} {ticket.body}")
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": load_prompt(settings)},
-        {
-            "role": "user",
-            "content": f"Reply language: {language}\nSubject: {ticket.subject}\n"
-            + (f"Order ID: {ticket.order_id}\n" if ticket.order_id else "")
-            + f"\n{ticket.body}",
-        },
-    ]
+    start = time.perf_counter()
     run = Run(
         ticket_id=ticket.id,
         provider=settings.llm_provider,
@@ -168,10 +178,54 @@ def run_agent(
         input_tokens=0,
         output_tokens=0,
     )
+
+    injection = detect_injection(f"{ticket.subject}\n{ticket.body}")
+    if injection.blocked:
+        masked_customer = mask_email(ticket.customer_email)
+        logger.warning(
+            "injection blocked ticket_id=%s customer=%s matches=%s",
+            ticket.id,
+            masked_customer,
+            injection.matches,
+        )
+        escalate(
+            session,
+            EscalateInput(
+                ticket_id=ticket.id,
+                reason=f"prompt injection blocked: {', '.join(injection.matches)}",
+                category="suspected_abuse",
+            ),
+        )
+        ticket.status = TicketStatus.escalated
+        ticket.intent = "other"
+        ticket.language = language
+        ticket.draft_reply = _BLOCKED_REPLY.get(language, _BLOCKED_REPLY["en"])
+        run.intent = "other"
+        run.tool_calls = [
+            {
+                "tool": "guardrail_injection",
+                "args": json.dumps({"matches": injection.matches}),
+                "result": {"blocked": True, "matches": injection.matches},
+            }
+        ]
+        run.cost_usd = Decimal("0")
+        run.latency_ms = int((time.perf_counter() - start) * 1000)
+        session.add(run)
+        session.commit()
+        return run
+
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": load_prompt(settings)},
+        {
+            "role": "user",
+            "content": f"Reply language: {language}\nSubject: {ticket.subject}\n"
+            + (f"Order ID: {ticket.order_id}\n" if ticket.order_id else "")
+            + f"\n{ticket.body}",
+        },
+    ]
     calls: list[dict[str, Any]] = []
     finish: Finish | None = None
     bad_calls = 0
-    start = time.perf_counter()
 
     try:
         for _ in range(MAX_STEPS):
@@ -198,6 +252,14 @@ def run_agent(
                 if not isinstance(args, str):  # some servers send an object, not a string
                     args = json.dumps(args)
                 try:
+                    if name == "issue_refund" and any(
+                        prev["tool"] == "issue_refund"
+                        and prev["result"].get("status") == "approved"
+                        for prev in calls
+                    ):
+                        raise ValueError(
+                            "only one refund may be issued per ticket; escalate instead"
+                        )
                     out = call_tool(session, ticket, name, args, now, policy, embedder)
                 except (ValueError, KeyError) as exc:  # bad JSON, unknown tool, invalid args
                     bad_calls += 1
@@ -216,7 +278,13 @@ def run_agent(
             raise AgentError(f"no finish after {MAX_STEPS} steps")
     except Exception as exc:  # LLM down, bad output, ...: a human takes over
         session.rollback()
-        run.error = f"{type(exc).__name__}: {exc}"[:1000]
+        run.error = mask_emails_in_text(f"{type(exc).__name__}: {exc}")[:1000]
+        logger.warning(
+            "agent run error ticket_id=%s customer=%s error=%s",
+            ticket.id,
+            mask_email(ticket.customer_email),
+            run.error,
+        )
 
     # Decision rules enforced in code, whatever the model said.
     denied = [c for c in calls if c["tool"] == "issue_refund" and c["result"].get("denials")]
@@ -237,10 +305,27 @@ def run_agent(
 
     ticket.status = TicketStatus(decision)
     if finish:
+        cleaned_reply, pii_findings = redact_output_pii(
+            finish.reply, allowed_email=ticket.customer_email
+        )
+        if pii_findings:
+            logger.warning(
+                "output PII redacted ticket_id=%s customer=%s findings=%s",
+                ticket.id,
+                mask_email(ticket.customer_email),
+                pii_findings,
+            )
+            calls.append(
+                {
+                    "tool": "guardrail_pii",
+                    "args": "{}",
+                    "result": {"redacted": pii_findings},
+                }
+            )
         ticket.intent, ticket.language, ticket.draft_reply = (
             finish.intent,
             language,
-            finish.reply,
+            cleaned_reply,
         )
     run.decision = decision
     run.intent = finish.intent if finish else None
@@ -249,4 +334,12 @@ def run_agent(
     run.latency_ms = int((time.perf_counter() - start) * 1000)
     session.add(run)
     session.commit()
+    logger.info(
+        "agent run completed ticket_id=%s customer=%s decision=%s intent=%s latency_ms=%s",
+        ticket.id,
+        mask_email(ticket.customer_email),
+        run.decision,
+        run.intent,
+        run.latency_ms,
+    )
     return run

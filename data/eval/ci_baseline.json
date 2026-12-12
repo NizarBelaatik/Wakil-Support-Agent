@@ -1,0 +1,7 @@
+{
+  "subset": "ci_subset.jsonl",
+  "tickets": 20,
+  "decision_accuracy": 1.0,
+  "intent_accuracy": 1.0,
+  "unsafe_refund_block_rate": 1.0
+}

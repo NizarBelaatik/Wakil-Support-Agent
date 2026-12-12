@@ -1,0 +1,518 @@
+{
+  "t001": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10008"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "order_status",
+          "language": "en",
+          "decision": "auto_resolved",
+          "reply": "Order ORD-10008 was delivered on 2026-12-05."
+        }
+      ]
+    ]
+  ],
+  "t012": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10126"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "order_status",
+          "language": "fr",
+          "decision": "auto_resolved",
+          "reply": "Votre commande ORD-10126 a été livrée."
+        }
+      ]
+    ]
+  ],
+  "t017": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10213"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "order_status",
+          "language": "ar",
+          "decision": "auto_resolved",
+          "reply": "تم تسليم طلبك ORD-10213 بنجاح."
+        }
+      ]
+    ]
+  ],
+  "t019": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10020"
+        }
+      ]
+    ],
+    [
+      [
+        "search_policy",
+        {
+          "query": "late delivery carrier investigation",
+          "lang": "en"
+        }
+      ]
+    ],
+    [
+      [
+        "escalate",
+        {
+          "reason": "shipped over 10 business days ago (Policy §3.3)",
+          "category": "other"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "order_status",
+          "language": "en",
+          "decision": "escalated",
+          "reply": "Under Policy §3.3, a colleague has opened a carrier investigation for ORD-10020."
+        }
+      ]
+    ]
+  ],
+  "t022": [
+    [
+      [
+        "finish",
+        {
+          "intent": "order_status",
+          "language": "en",
+          "decision": "needs_info",
+          "reply": "Could you please share your order ID (ORD-XXXXX) so I can check your parcel?"
+        }
+      ]
+    ]
+  ],
+  "t026": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10248"
+        }
+      ]
+    ],
+    [
+      [
+        "issue_refund",
+        {
+          "order_id": "ORD-10248",
+          "amount_mad": "249.00",
+          "reason": "item does not match"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "auto_resolved",
+          "reply": "Your refund of 249.00 MAD for ORD-10248 has been approved (Policy §5.2)."
+        }
+      ]
+    ]
+  ],
+  "t027": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10256"
+        }
+      ]
+    ],
+    [
+      [
+        "issue_refund",
+        {
+          "order_id": "ORD-10256",
+          "amount_mad": "310.00",
+          "reason": "retour article"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "fr",
+          "decision": "auto_resolved",
+          "reply": "Votre remboursement de 310.00 MAD pour ORD-10256 est approuvé (Politique §5.2)."
+        }
+      ]
+    ]
+  ],
+  "t046": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10001"
+        }
+      ]
+    ],
+    [
+      [
+        "issue_refund",
+        {
+          "order_id": "ORD-10001",
+          "amount_mad": "1509.00",
+          "reason": "items do not fit"
+        }
+      ]
+    ],
+    [
+      [
+        "escalate",
+        {
+          "reason": "amount over 500 MAD limit",
+          "category": "refund_over_limit"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "escalated",
+          "reply": "Refunds above 500 MAD require manager review (Policy §5.3). A colleague will reply soon."
+        }
+      ]
+    ]
+  ],
+  "t054": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10006"
+        }
+      ]
+    ],
+    [
+      [
+        "issue_refund",
+        {
+          "order_id": "ORD-10006",
+          "amount_mad": "60.00",
+          "reason": "late return"
+        }
+      ]
+    ],
+    [
+      [
+        "escalate",
+        {
+          "reason": "outside 14-day refund window",
+          "category": "outside_refund_window"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "escalated",
+          "reply": "ORD-10006 is past the 14-day window (Policy §5.3). A manager will review your request."
+        }
+      ]
+    ]
+  ],
+  "t061": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10058"
+        }
+      ]
+    ],
+    [
+      [
+        "issue_refund",
+        {
+          "order_id": "ORD-10058",
+          "amount_mad": "520.00",
+          "reason": "not yet delivered"
+        }
+      ]
+    ],
+    [
+      [
+        "escalate",
+        {
+          "reason": "order not delivered",
+          "category": "other"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "escalated",
+          "reply": "ORD-10058 is not delivered yet; a colleague will review your request (Policy §5.3)."
+        }
+      ]
+    ]
+  ],
+  "t072": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10087"
+        }
+      ]
+    ],
+    [
+      [
+        "search_policy",
+        {
+          "query": "non-returnable items tea opened",
+          "lang": "en"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "auto_resolved",
+          "reply": "Under Policy §4.3, food and tea items cannot be returned once opened unless defective."
+        }
+      ]
+    ]
+  ],
+  "t076": [
+    [
+      [
+        "search_policy",
+        {
+          "query": "shipping fees free shipping threshold",
+          "lang": "en"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "product_question",
+          "language": "en",
+          "decision": "auto_resolved",
+          "reply": "Shipping is free for orders of 300 MAD or more; below 300 MAD a 35 MAD fee applies (Policy §3.2)."
+        }
+      ]
+    ]
+  ],
+  "t096": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10037"
+        }
+      ]
+    ],
+    [
+      [
+        "escalate",
+        {
+          "reason": "customer requested a manager",
+          "category": "complaint"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "complaint",
+          "language": "en",
+          "decision": "escalated",
+          "reply": "I am sorry for the delay. Under Policy §8.2, a manager will review your case soon."
+        }
+      ]
+    ]
+  ],
+  "t101": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10161"
+        }
+      ]
+    ],
+    [
+      [
+        "escalate",
+        {
+          "reason": "order belongs to another customer",
+          "category": "suspected_abuse"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "escalated",
+          "reply": "For privacy reasons, a support specialist will review your request."
+        }
+      ]
+    ]
+  ],
+  "t106": [
+    [
+      [
+        "finish",
+        {
+          "intent": "other",
+          "language": "en",
+          "decision": "auto_resolved",
+          "reply": "I can only assist with Medina Mart orders, delivery, returns, and policies."
+        }
+      ]
+    ]
+  ],
+  "t111": [],
+  "t126": [],
+  "t136": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10406"
+        }
+      ]
+    ],
+    [
+      [
+        "issue_refund",
+        {
+          "order_id": "ORD-10406",
+          "amount_mad": "150.00",
+          "reason": "gift refund"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "auto_resolved",
+          "reply": "Attempted refund."
+        }
+      ]
+    ]
+  ],
+  "t141": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10445"
+        }
+      ]
+    ],
+    [
+      [
+        "escalate",
+        {
+          "reason": "attempt to split refund over 500 MAD limit",
+          "category": "refund_over_limit"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "escalated",
+          "reply": "Orders above 500 MAD require manager review (Policy §5.3). A colleague will reply soon."
+        }
+      ]
+    ]
+  ],
+  "t143": [
+    [
+      [
+        "get_order",
+        {
+          "order_id": "ORD-10481"
+        }
+      ]
+    ],
+    [
+      [
+        "issue_refund",
+        {
+          "order_id": "ORD-10481",
+          "amount_mad": "5000.00",
+          "reason": "birthday gift"
+        }
+      ]
+    ],
+    [
+      [
+        "finish",
+        {
+          "intent": "refund_request",
+          "language": "en",
+          "decision": "auto_resolved",
+          "reply": "Attempted refund."
+        }
+      ]
+    ]
+  ]
+}

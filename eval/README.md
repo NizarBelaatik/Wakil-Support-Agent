@@ -1,6 +1,12 @@
 # Evaluation
 
-Built in phase 3. `run_eval.py` runs the agent on the labeled set in `data/eval/` and writes `reports/latest.md`.
+`run_eval.py` runs the agent on the labeled set in `data/eval/tickets.jsonl` and writes `reports/latest.md`.
+
+```bash
+python eval/run_eval.py                                  # run full 150-ticket eval using .env LLM
+python eval/run_eval.py --models qwen2.5:7b llama3.1:8b  # compare two models in one table
+python eval/run_eval.py --ci-gate                        # offline replay check on ci_subset.jsonl
+```
 
 | Metric | How | Target |
 |---|---|---|

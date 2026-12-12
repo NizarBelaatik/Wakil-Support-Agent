@@ -6,6 +6,7 @@ POST /tickets stores the ticket, runs the agent, and returns its decision in `st
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from typing import Any
 
@@ -19,7 +20,10 @@ from app.api.schemas import TicketCreate, TicketRead
 from app.config import get_settings
 from app.db.models import Ticket
 from app.db.session import get_session
+from app.guardrails.pii import mask_email
 from app.rag.embeddings import Embedder, get_embedder
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -44,6 +48,7 @@ def create_ticket(
     ticket = Ticket(**payload.model_dump())
     session.add(ticket)
     session.commit()
+    logger.info("ticket created id=%s customer=%s", ticket.id, mask_email(ticket.customer_email))
     run_agent(session, ticket, llm, embedder)
     session.refresh(ticket)
     return ticket
