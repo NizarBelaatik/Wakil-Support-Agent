@@ -110,6 +110,10 @@ class Escalation(Base):
     status: Mapped[EscalationStatus] = mapped_column(
         Enum(EscalationStatus, name="escalation_status"), default=EscalationStatus.pending
     )
+    reviewed_reply: Mapped[str | None] = mapped_column(Text)
+    review_note: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[str | None] = mapped_column(String(80))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     ticket: Mapped[Ticket] = relationship(back_populates="escalations")

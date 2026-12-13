@@ -27,6 +27,8 @@ dependencies = [
 data = ["faker>=25,<40"]
 # Real multilingual embeddings (bge-m3); large download, not needed for tests
 embeddings = ["sentence-transformers>=3.0,<6.0"]
+# Streamlit dashboard (phase 4)
+ui = ["streamlit>=1.39,<2.0"]
 dev = [
     "wakil-support-agent[data]",
     "pytest>=8.2,<9.0",

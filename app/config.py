@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     refund_limit_mad: Decimal = Decimal("500")
     refund_window_days: int = 14
 
+    # Dashboard admin login (phase 4)
+    admin_username: str = "admin"
+    admin_password: SecretStr = SecretStr("change-me")
+
     policies_dir: Path = ROOT_DIR / "data" / "policies"
     prompts_dir: Path = ROOT_DIR / "prompts"
 

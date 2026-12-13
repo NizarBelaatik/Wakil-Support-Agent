@@ -1,4 +1,4 @@
-# Local stack: db + api. The dashboard joins in phase 4.
+# Local stack: db + api + ui.
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -30,6 +30,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  ui:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
