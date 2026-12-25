@@ -22,24 +22,23 @@ An AI agent that handles customer support tickets end to end. It classifies each
 
 ## Architecture
 
-```
-            ┌─────────────┐
- Ticket ───►│  FastAPI    │──► Postgres (tickets, orders, refunds, escalations, runs)
- (UI/API)   │  /tickets   │
-            └─────┬───────┘
-                  ▼
-          ┌───────────────┐   tools (Python functions, Pydantic I/O)
-          │  Agent loop   │──► get_order ──────► orders table
-          │  (Python)     │──► search_policy ──► pgvector (policy chunks, EN + FR)
-          │  classify →   │──► issue_refund ───► rules engine (hard limits) ──► refunds
-          │  act → draft  │──► escalate ───────► human review queue
-          └──────┬────────┘
-                 ▼
-        Guardrails: injection filter, PII masking, refund rules
-                 ▼
-        Runs table → cost, tokens, latency per ticket
-                 ▼
-        Dashboard: Streamlit (tickets, metrics, review queue)
+```mermaid
+flowchart TD
+    Ticket["Ticket (UI / API)"] --> API["FastAPI (/tickets, /metrics, /runs, /escalations)"]
+    API --> Injection["Input guardrail: prompt-injection check"]
+    Injection -->|blocked| Escalate["escalate → human review queue"]
+    Injection -->|safe| Agent["Agent loop (Python, versioned prompt)"]
+    Agent --> GetOrder["get_order (ownership enforced in code)"]
+    Agent --> SearchPolicy["search_policy (pgvector RAG, EN + FR)"]
+    Agent --> IssueRefund["issue_refund (hard rules in code)"]
+    Agent --> Escalate
+    GetOrder --> DB["Postgres + pgvector (orders, policy_chunks, refunds, escalations, runs)"]
+    SearchPolicy --> DB
+    IssueRefund --> DB
+    Escalate --> DB
+    Agent --> PII["Output guardrail: PII redaction"]
+    PII --> Runs["runs table (decision, intent, tool calls, tokens, cost, latency)"]
+    Runs --> UI["Streamlit dashboard & human review queue"]
 ```
 
 ## Quick start
@@ -65,7 +64,12 @@ pip install -e ".[ui]"
 streamlit run ui/dashboard.py             # http://localhost:8501
 ```
 
-Or run the whole stack (`db`, `api`, `ui`) in Docker: `docker compose up --build`.
+Or run the whole stack (`db`, `api`, `ui`) in Docker, then seed the database once:
+
+```bash
+docker compose up --build -d
+docker compose exec api python scripts/seed_db.py
+```
 
 To use OpenAI or Anthropic instead of the local model, set `LLM_PROVIDER`, `LLM_MODEL` and the matching API key in `.env`. All three use the same OpenAI-style chat API, so the code is the same.
 

@@ -9,6 +9,7 @@ venv
 .env.*
 !.env.example
 project-tracker
+AGENTS.md
 CLAUDE.md
 .claude
 data/synthetic/output

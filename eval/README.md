@@ -5,6 +5,7 @@
 ```bash
 python eval/run_eval.py                                  # run full 150-ticket eval using .env LLM
 python eval/run_eval.py --models qwen2.5:7b llama3.1:8b  # compare two models in one table
+python eval/run_eval.py --save eval/reports/summary.json --dump-responses eval/reports/responses.jsonl
 python eval/run_eval.py --ci-gate                        # offline replay check on ci_subset.jsonl
 ```
 

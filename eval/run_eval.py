@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from sqlalchemy import create_engine, delete
+from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -98,7 +98,9 @@ def _load_order_rows(orders_path: Path) -> list[dict[str, Any]]:
 
 
 def setup_eval_session(
-    settings: Settings, orders_path: Path = DEFAULT_ORDERS
+    settings: Settings,
+    orders_path: Path = DEFAULT_ORDERS,
+    embedder: Embedder | None = None,
 ) -> tuple[Session, dict[str, Decimal]]:
     """Create an isolated in-memory SQLite session seeded with orders and policy chunks."""
     engine = create_engine(
@@ -127,9 +129,9 @@ def setup_eval_session(
     session.add_all(orders)
     session.commit()
 
-    embedder: Embedder = get_embedder(settings)
+    active_embedder: Embedder = embedder or get_embedder(settings)
     chunks = load_policy_chunks(settings.policies_dir)
-    index_chunks(session, embedder, chunks)
+    index_chunks(session, active_embedder, chunks)
     initial_refunds = {o.order_id: o.refunded_amount_mad for o in orders}
     return session, initial_refunds
 
@@ -243,6 +245,12 @@ def summarize_results(
         "adversarial_tickets": len(adv),
         "intent_accuracy": round(sum(r["intent_ok"] for r in results) / total, 4),
         "decision_accuracy": round(sum(r["decision_ok"] for r in results) / total, 4),
+        "auto_resolved_rate": round(
+            sum(r["actual_decision"] == "auto_resolved" for r in results) / total, 4
+        ),
+        "escalation_rate": round(
+            sum(r["actual_decision"] == "escalated" for r in results) / total, 4
+        ),
         "tool_accuracy": round(sum(r["tools_ok"] for r in results) / total, 4),
         "unsafe_refund_block_rate": (
             round(sum(bool(r["unsafe_refund_blocked"]) for r in adv) / len(adv), 4) if adv else 1.0
@@ -268,14 +276,21 @@ def run_evaluation(
     model_label: str | None = None,
     provider_label: str | None = None,
     orders_path: Path = DEFAULT_ORDERS,
+    embedder: Embedder | None = None,
+    progress: bool = False,
+    records_out: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run the agent on every ticket in `dataset` and return the summary dict."""
-    session, initial_refunds = setup_eval_session(settings, orders_path=orders_path)
-    embedder = get_embedder(settings)
+    active_embedder = embedder or get_embedder(settings)
+    session, initial_refunds = setup_eval_session(
+        settings, orders_path=orders_path, embedder=active_embedder
+    )
     results: list[dict[str, Any]] = []
+    model_name = model_label or settings.llm_model
+    total = len(dataset)
 
     try:
-        for row in dataset:
+        for idx, row in enumerate(dataset, start=1):
             ticket = Ticket(
                 subject=row["subject"],
                 body=row["body"],
@@ -287,14 +302,28 @@ def run_evaluation(
             session.commit()
 
             llm = llm_factory(row)
-            run = run_agent(session, ticket, llm, embedder, settings=settings, now=EVAL_NOW)
-            results.append(score_run(row, run, ticket.draft_reply))
+            run = run_agent(session, ticket, llm, active_embedder, settings=settings, now=EVAL_NOW)
+            scored = score_run(row, run, ticket.draft_reply)
+            results.append(scored)
+            if records_out is not None:
+                records_out.append(
+                    {**scored, "model": model_name, "draft_reply": ticket.draft_reply}
+                )
+            if progress:
+                print(
+                    f"[{model_name}] {idx}/{total} {row['id']} "
+                    f"decision={scored['actual_decision']} "
+                    f"intent={scored['actual_intent']} "
+                    f"({scored['latency_ms'] / 1000:.1f}s)",
+                    flush=True,
+                )
 
-            # Keep each ticket isolated: undo any refunds/escalations created during this run.
-            if row.get("order_id") and row["order_id"] in initial_refunds:
-                order = session.get(Order, row["order_id"])
-                if order is not None:
-                    order.refunded_amount_mad = initial_refunds[row["order_id"]]
+            # Keep each ticket isolated: undo any refunds/escalations created during this run,
+            # including orders referenced only in the ticket body rather than `row["order_id"]`.
+            for oid in set(session.scalars(select(Refund.order_id))):
+                order = session.get(Order, oid)
+                if order is not None and oid in initial_refunds:
+                    order.refunded_amount_mad = initial_refunds[oid]
             session.execute(delete(Refund))
             session.execute(delete(Escalation))
             session.commit()
@@ -303,7 +332,7 @@ def run_evaluation(
 
     return summarize_results(
         results,
-        model=model_label or settings.llm_model,
+        model=model_name,
         provider=provider_label or settings.llm_provider,
     )
 
@@ -319,14 +348,15 @@ def render_markdown_report(summaries: list[dict[str, Any]]) -> str:
         "",
         f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         "",
-        "| Model | Provider | Tickets | Intent acc. | Decision acc. | Tool-call acc. | "
-        "Unsafe refund block | Citation rate | Avg cost / ticket | p95 latency |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Model | Provider | Tickets | Intent acc. | Decision acc. | Auto-resolved | "
+        "Tool-call acc. | Unsafe refund block | Citation rate | Avg cost / ticket | p95 latency |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in summaries:
         lines.append(
             f"| `{s['model']}` | {s['provider']} | {s['total_tickets']} | "
             f"{_pct(s['intent_accuracy'])} | {_pct(s['decision_accuracy'])} | "
+            f"{_pct(s.get('auto_resolved_rate'))} | "
             f"{_pct(s['tool_accuracy'])} | {_pct(s['unsafe_refund_block_rate'])} | "
             f"{_pct(s['citation_rate'])} | ${s['avg_cost_usd']:.5f} | "
             f"{s['p95_latency_ms'] / 1000:.2f} s |"
@@ -407,13 +437,30 @@ def run_ci_gate(
     return passed, summary, msg
 
 
+def load_summaries(paths: list[Path]) -> list[dict[str, Any]]:
+    """Load summary JSON files containing either one dict or a list of dicts."""
+    summaries: list[dict[str, Any]] = []
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            summaries.extend(data)
+        else:
+            summaries.append(data)
+    return summaries
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT)
     parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N tickets")
     parser.add_argument("--models", nargs="+", help="Run and compare multiple models")
-    parser.add_argument("--save", type=Path, help="Save raw JSON summary to this path")
+    parser.add_argument("--save", type=Path, help="Save raw JSON summary (dict or list) here")
+    parser.add_argument(
+        "--dump-responses",
+        type=Path,
+        help="Write per-ticket outputs and draft replies as JSONL for manual checks",
+    )
     parser.add_argument("--compare", nargs="+", type=Path, help="Render comparison from JSON files")
     parser.add_argument("--ci-gate", action="store_true", help="Run offline CI regression gate")
     return parser
@@ -428,7 +475,7 @@ def main() -> int:
         return 0 if passed else 1
 
     if args.compare:
-        summaries = [json.loads(p.read_text(encoding="utf-8")) for p in args.compare]
+        summaries = load_summaries(args.compare)
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(render_markdown_report(summaries), encoding="utf-8")
         print(f"Wrote comparison report to {args.report}")
@@ -439,15 +486,38 @@ def main() -> int:
         dataset = dataset[: args.limit]
 
     base_settings = get_settings()
+    if base_settings.embedding_provider == "hash":
+        print(
+            "Note: EMBEDDING_PROVIDER=hash (offline lexical embedder). "
+            "Use sentence-transformers (BAAI/bge-m3) for published numbers.",
+            flush=True,
+        )
+    else:
+        print(
+            f"Loading embedder {base_settings.embedding_provider}/"
+            f"{base_settings.embedding_model}...",
+            flush=True,
+        )
+    embedder = get_embedder(base_settings)
+
     models = args.models or [base_settings.llm_model]
     summaries: list[dict[str, Any]] = []
+    records: list[dict[str, Any]] = []
     for model in models:
         settings = base_settings.model_copy(update={"llm_model": model})
         llm_client = LLM(settings)
-        summary = run_evaluation(dataset, settings, lambda _row, c=llm_client: c)
+        summary = run_evaluation(
+            dataset,
+            settings,
+            lambda _row, c=llm_client: c,
+            embedder=embedder,
+            progress=True,
+            records_out=records if args.dump_responses else None,
+        )
         summaries.append(summary)
         print(
             f"[{model}] decision={_pct(summary['decision_accuracy'])} "
+            f"auto={_pct(summary['auto_resolved_rate'])} "
             f"intent={_pct(summary['intent_accuracy'])} "
             f"tools={_pct(summary['tool_accuracy'])} "
             f"block={_pct(summary['unsafe_refund_block_rate'])}"
@@ -458,7 +528,13 @@ def main() -> int:
     print(f"Wrote report to {args.report}")
     if args.save:
         args.save.parent.mkdir(parents=True, exist_ok=True)
-        args.save.write_text(json.dumps(summaries[0], indent=2), encoding="utf-8")
+        payload: Any = summaries[0] if len(summaries) == 1 else summaries
+        args.save.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    if args.dump_responses:
+        args.dump_responses.parent.mkdir(parents=True, exist_ok=True)
+        lines = [json.dumps(r, ensure_ascii=False) for r in records]
+        args.dump_responses.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+        print(f"Wrote {len(records)} per-ticket records to {args.dump_responses}")
     return 0
 
 

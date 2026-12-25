@@ -7,9 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install pinned dependencies first for better layer caching
+# Install pinned dependencies first for better layer caching.
+# Faker lets scripts/seed_db.py generate synthetic orders when orders.jsonl is absent.
 COPY requirements.lock ./
-RUN pip install -r requirements.lock
+RUN pip install -r requirements.lock Faker==39.1.0
 
 COPY pyproject.toml README.md ./
 COPY app ./app

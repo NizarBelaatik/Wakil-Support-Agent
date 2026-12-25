@@ -6,6 +6,7 @@
 # Private project notes and AI-tool context (never published)
 # ---------------------------------------------------------------------
 project-tracker/
+AGENTS.md
 CLAUDE.md
 CLAUDE.local.md
 .claude/
