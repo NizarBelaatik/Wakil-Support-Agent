@@ -22,7 +22,8 @@ def _api_post(
     payload: dict[str, Any],
     auth: tuple[str, str] | None = None,
 ) -> Any:
-    resp = httpx.post(f"{API_URL}{path}", json=payload, auth=auth, timeout=60.0)
+    # Slightly above LLM.chat's 120s timeout so cold local-model loads do not time out in the UI.
+    resp = httpx.post(f"{API_URL}{path}", json=payload, auth=auth, timeout=130.0)
     resp.raise_for_status()
     return resp.json()
 
